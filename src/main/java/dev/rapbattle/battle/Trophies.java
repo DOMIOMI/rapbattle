@@ -109,6 +109,25 @@ public final class Trophies {
 		return true;
 	}
 
+	/**
+	 * A microphone of the given tier, ready to be put in the creative inventory: same name, lore and data as the ones
+	 * won in a battle, just without the "who got destroyed and when" line.
+	 */
+	public static ItemStack stack(TrophyPerk perk) {
+		boolean boss = perk == TrophyPerk.ENDER_DRAGON || perk == TrophyPerk.WITHER;
+		ItemStack mic = new ItemStack(boss ? Items.END_ROD : Items.LIGHTNING_ROD);
+		Text name = Text.translatable("rapbattle.trophies.mic." + perk.key);
+		mic.set(DataComponentTypes.CUSTOM_NAME, name.copy().styled(s -> s.withItalic(false).withColor(boss ? 0xB48CFF : 0xF2C94C)));
+		mic.set(DataComponentTypes.LORE, new LoreComponent(List.of(
+			Text.translatable("rapbattle.trophies.perk." + perk.key).formatted(Formatting.AQUA))));
+		mic.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, perk != TrophyPerk.HOMEMADE);
+		NbtCompound tag = new NbtCompound();
+		tag.putString(NBT_KEY, perk.key);
+		if (perk != TrophyPerk.HOMEMADE) tag.putString(NBT_TIER_KEY, TIER_HIGH);
+		mic.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(tag));
+		return mic;
+	}
+
 	@Deprecated
 	public static void give(ServerPlayerEntity mvp, Opponent opp) { give(mvp, opp, Lang.RU); }
 

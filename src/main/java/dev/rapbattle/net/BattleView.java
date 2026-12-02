@@ -90,6 +90,8 @@ public class BattleView {
 	public boolean allowSwearing = true;
 	/** Type "keys": are the server's keys set (never the keys themselves). */
 	public boolean keysLlm, keysStt;
+	/** Type "keys": which model the server's AI runs on, so friends can see it without the config file. */
+	public String keysModel = "";
 	/** Type "style": player's cumulative Respect and active MC style id. */
 	public int playerRespect;
 	public String playerStyle = "";

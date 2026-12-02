@@ -2,19 +2,18 @@ package dev.rapbattle.client;
 
 import net.minecraft.client.resource.language.I18n;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.TargetDataLine;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-/** Records the default microphone as 16 kHz mono 16-bit PCM and returns a WAV file. */
+/**
+ * Records the chosen microphone (sound settings) as 16 kHz mono 16-bit PCM and returns a WAV file.
+ * <p>
+ * The capture itself lives in {@link MicSource}: Java Sound first with the device and rate negotiated, OpenAL if that
+ * gives nothing, and the gain from the sound settings applied to the samples, so the transcript hears what you hear.
+ */
 public final class MicRecorder {
-	private static final AudioFormat FORMAT = new AudioFormat(16000f, 16, 1, true, false);
-
-	private TargetDataLine line;
+	private MicSource source;
 	private Thread thread;
 	private final ByteArrayOutputStream pcm = new ByteArrayOutputStream();
 	private volatile boolean running;
@@ -24,26 +23,26 @@ public final class MicRecorder {
 	/** @return null on success, or an error message (no microphone, access denied...). */
 	public String start() {
 		if (running) return null;
-		try {
-			DataLine.Info info = new DataLine.Info(TargetDataLine.class, FORMAT);
-			if (!AudioSystem.isLineSupported(info)) return I18n.translate("rapbattle.mic.not_found");
-			line = (TargetDataLine) AudioSystem.getLine(info);
-			line.open(FORMAT, 16000);
-			line.start();
-		} catch (Exception e) {
-			line = null;
-			return I18n.translate("rapbattle.mic.open_failed", e.getMessage());
+		ClientConfig cfg = ClientConfig.get();
+		source = new MicSource(cfg.micDevice, cfg.micGainDb, cfg.micBackend, cfg.javaSoundDead);
+		String error = source.start();
+		if (error != null) {
+			source = null;
+			return I18n.translate(error);
 		}
 		running = true;
+		final MicSource mic = source;
 		thread = new Thread(() -> {
 			byte[] buf = new byte[3200]; // 100 ms
 			while (running) {
-				int n = line.read(buf, 0, buf.length);
-				if (n <= 0) continue;
+				int n = mic.read(buf, buf.length);
+				if (n < 0) break; // no backend could record after all
+				if (n == 0) {
+					try { Thread.sleep(5); } catch (InterruptedException e) { break; }
+					continue;
+				}
 				synchronized (pcm) { pcm.write(buf, 0, n); }
-				int peak = 0;
-				for (int i = 0; i + 1 < n; i += 2) peak = Math.max(peak, Math.abs((short) ((buf[i] & 0xff) | (buf[i + 1] << 8))));
-				level = peak / 32768f;
+				level = mic.level;
 			}
 		}, "rapbattle-mic");
 		thread.setDaemon(true);
@@ -51,18 +50,23 @@ public final class MicRecorder {
 		return null;
 	}
 
+	/** Backend, device and rate actually in use, e.g. "Java Sound · Микрофон · 48 kHz". */
+	public String source() {
+		MicSource s = source;
+		return s == null ? "" : s.source();
+	}
+
 	public boolean isRunning() { return running; }
 
 	/** Stops recording and returns the WAV bytes (empty array if nothing was recorded). */
 	public byte[] stop() {
 		running = false;
-		if (line != null) {
-			line.stop();
-			line.close();
-			line = null;
-		}
+		MicSource s = source;
+		source = null;
+		if (s != null) s.stop();
 		if (thread != null) {
 			try { thread.join(500); } catch (InterruptedException ignored) {}
+			thread = null;
 		}
 		level = 0;
 		byte[] data;

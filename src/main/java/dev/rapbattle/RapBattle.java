@@ -20,6 +20,7 @@ public class RapBattle implements ModInitializer {
 		dev.rapbattle.battle.CrowdSounds.register();
 		dev.rapbattle.battle.Theft.register();
 		dev.rapbattle.battle.StarterGear.register();
+		dev.rapbattle.battle.CreativeTab.register();
 		BattleManager.register();
 	}
 }

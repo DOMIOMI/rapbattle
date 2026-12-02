@@ -3,6 +3,7 @@ package dev.rapbattle.ai;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.rapbattle.Lang;
+import dev.rapbattle.Audit;
 import dev.rapbattle.RapBattle;
 import dev.rapbattle.RapConfig;
 
@@ -99,7 +100,7 @@ public final class Transcriber {
 		try {
 			String boundary = "----rapbattle" + UUID.randomUUID().toString().replace("-", "");
 			ByteArrayOutputStream body = new ByteArrayOutputStream(wav.length + 2048);
-			field(body, boundary, "model", cfg.sttModel);
+			field(body, boundary, "model", cfg.sttModelOrDefault());
 			String sttLang = resolveLanguage(cfg.sttLanguage, lang);
 			if (sttLang != null && !sttLang.isBlank()) field(body, boundary, "language", sttLang);
 			field(body, boundary, "response_format", "verbose_json");
@@ -121,9 +122,14 @@ public final class Transcriber {
 				.header("Content-Type", "multipart/form-data; boundary=" + boundary)
 				.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
 				.build();
+			long started = System.nanoTime();
+			Audit.log(Audit.STT, "запрос → " + base + "/audio/transcriptions · модель " + cfg.sttModelOrDefault()
+				+ " · язык " + resolveLanguage(cfg.sttLanguage, lang) + " · запись " + Math.max(1, wav.length / 1024) + " КБ");
 			HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 			int status = resp.statusCode();
+			long ms = Math.max(1, (System.nanoTime() - started) / 1_000_000L);
 			if (status / 100 != 2) {
+				Audit.log(Audit.STT, "ошибка HTTP " + status + " · " + ms + " мс · " + resp.body());
 				RapBattle.LOG.error("STT HTTP {}: {}", status, resp.body());
 				boolean serviceErr = status / 100 != 4;
 				return new Outcome(serviceErr ? null : new Result("", List.of()), serviceErr);
@@ -137,8 +143,11 @@ public final class Transcriber {
 					words.add(new Word(w.get("word").getAsString().trim(), w.get("start").getAsDouble()));
 				}
 			}
+			Audit.log(Audit.STT, "ответ ← " + ms + " мс · " + (text.isEmpty() ? "(тишина)" : text)
+				+ (words.isEmpty() ? "" : " · слов " + words.size()));
 			return new Outcome(new Result(text, words), false);
 		} catch (Exception e) {
+			Audit.log(Audit.STT, "сбой запроса: " + e);
 			RapBattle.LOG.error("STT request failed", e);
 			return new Outcome(null, true);
 		}

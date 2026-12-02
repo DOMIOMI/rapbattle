@@ -151,7 +151,7 @@ public final class ClientBattle {
 			case "pong" -> onPong(v);
 			case "pvp_mode" -> ModeScreen.open(true, v.hints, v.topic);
 			case "pvp_mode_close" -> ModeScreen.closePvp();
-			case "keys" -> KeysScreen.serverStatus(v.keysLlm, v.keysStt);
+			case "keys" -> KeysScreen.serverStatus(v.keysLlm, v.keysStt, v.keysModel);
 			case "style_status" -> StyleScreen.serverStatus(v.playerRespect, v.playerStyle, v.playerGateSummary);
 			case "invite_close" -> {
 				if (invite != null && invite.id == v.id) invite = null;

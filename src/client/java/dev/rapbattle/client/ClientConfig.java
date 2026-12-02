@@ -15,6 +15,20 @@ public class ClientConfig {
 	public float beatVolume = 1.0f;
 	/** Volume of the beat when you only watch someone else's battle. */
 	public float spectatorBeatVolume = 0.5f;
+	/** Crowd voices, shouts and whistles, 0..1 (the "Толпа" slider in the sound settings). */
+	public float crowdVolume = 1.0f;
+	/** Silence Minecraft's own music while a rap battle is on. */
+	public boolean muteGameMusicInBattle = true;
+	/** Chosen microphone, a Java Sound mixer name; empty = whatever the system picks. */
+	public String micDevice = "";
+	/** Chosen speakers for the microphone check; empty = system default. */
+	public String speakerDevice = "";
+	/** Microphone gain in dB, -10..+10: quiet mics get louder, hot mics stop clipping. */
+	public int micGainDb = 0;
+	/** Which backend records: 0 = pick automatically, 1 = Java Sound only, 2 = OpenAL only. */
+	public int micBackend = 0;
+	/** Remembered: Java Sound opened a line here but never delivered a byte (Android). Skipped on the next open. */
+	public boolean javaSoundDead = false;
 	public boolean spectatorHud = true;
 	/** Mobs and players bounce to the beat. */
 	public boolean animations = true;

@@ -53,9 +53,14 @@ afterEvaluate {
 	}
 }
 
+// The version is read here, once, at configuration time. Reading `project` inside the filesMatching closure would
+// happen while the task runs, and Gradle's configuration cache refuses that ("invocation of 'project' references a
+// Gradle script object from a Groovy closure at execution time"). Same effect, cacheable configuration.
+def modVersion = project.version
+
 processResources {
-	inputs.property "version", project.version
-	filesMatching("fabric.mod.json") { expand "version": project.version }
+	inputs.property "version", modVersion
+	filesMatching("fabric.mod.json") { expand "version": modVersion }
 }
 
 tasks.withType(JavaCompile).configureEach {

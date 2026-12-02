@@ -3,9 +3,8 @@ package dev.rapbattle.client;
 import dev.rapbattle.battle.BeatTracks;
 import dev.rapbattle.net.BattleView;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
 
 /**
@@ -46,7 +45,7 @@ public final class BeatPlayer {
 			warmedBattle = v.id;
 			warmedAtMs = System.currentTimeMillis();
 			long t0 = System.nanoTime();
-			warming = PositionedSoundInstance.ui(SoundEvent.of(Identifier.of("rapbattle", "beat." + t.id())), 1.0f, 0.001f);
+			warming = quiet(t, 0.001);
 			MinecraftClient.getInstance().getSoundManager().play(warming);
 			lastWarmupCallMs = (System.nanoTime() - t0) / 1_000_000L;
 		}
@@ -74,10 +73,10 @@ public final class BeatPlayer {
 		// 6.32: started late (joined mid-loop, a lag spike) - play anyway; keepInSync seeks it to the clock.
 		// Only the last second of a loop is left silent: a seek that late is not worth it.
 		if (inLoop > loopMs - 1000) return;
-		float vol = v.spectator ? ClientConfig.get().spectatorBeatVolume : ClientConfig.get().beatVolume;
-		if (vol <= 0) return;
 		long t0 = System.nanoTime();
-		playing = PositionedSoundInstance.ui(SoundEvent.of(Identifier.of("rapbattle", "beat." + t.id())), 1.0f, Math.min(1f, vol));
+		// A LiveSound, not a positioned one: it reads the beat volume from the settings on every tick, so the slider is
+		// heard in the middle of a loop instead of at the next one.
+		playing = live(t);
 		MinecraftClient.getInstance().getSoundManager().play(playing);
 		if (idx == 0) {
 			lastBeat0PlayCallMs = (System.nanoTime() - t0) / 1_000_000L;
@@ -102,11 +101,10 @@ public final class BeatPlayer {
 		lastSyncMs = now;
 		var sm = MinecraftClient.getInstance().getSoundManager();
 		if (playing == null || !sm.isPlaying(playing)) {
-			float vol = v.spectator ? ClientConfig.get().spectatorBeatVolume : ClientConfig.get().beatVolume;
-			if (vol <= 0 || now - lastReplayMs < 2000) return;
+			if (now - lastReplayMs < 2000) return;
 			lastReplayMs = now;
 			stop();
-			playing = PositionedSoundInstance.ui(SoundEvent.of(Identifier.of("rapbattle", "beat." + t.id())), 1.0f, Math.min(1f, vol));
+			playing = live(t);
 			sm.play(playing);
 			return;
 		}
@@ -130,7 +128,23 @@ public final class BeatPlayer {
 		}
 	}
 
+	/** The track as a sound that keeps asking the settings how loud it should be. */
+	private static SoundInstance live(BeatTracks.Track t) {
+		return new LiveSound(Identifier.of("rapbattle", "beat." + t.id()), SoundCategory.MASTER, 1.0f,
+			() -> {
+				BattleView v = ClientBattle.view;
+				if (v == null) return 1.0;
+				return v.spectator ? ClientConfig.get().spectatorBeatVolume : ClientConfig.get().beatVolume;
+			});
+	}
+
+	/** The silent run-up that gets the track into the sound engine before the first beat. */
+	private static SoundInstance quiet(BeatTracks.Track t, double gain) {
+		return new LiveSound(Identifier.of("rapbattle", "beat." + t.id()), SoundCategory.MASTER, 1.0f, () -> gain);
+	}
+
 	public static void stop() {
+		if (playing instanceof LiveSound live) live.finish();
 		if (playing != null) MinecraftClient.getInstance().getSoundManager().stop(playing);
 		playing = null;
 	}

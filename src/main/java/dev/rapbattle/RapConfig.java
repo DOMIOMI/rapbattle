@@ -32,7 +32,7 @@ public class RapConfig {
 	public String sttBaseUrl = "https://api.groq.com/openai/v1";
 	/** Empty = read RAPBATTLE_STT_KEY env var. */
 	public String sttApiKey = "";
-	public String sttModel = "whisper-large-v3";
+	public String sttModel = DEFAULT_STT_MODEL;
 	/** Fallback/override STT language code; battles pass their own language ("ru" or "en") unless a custom code is set here. */
 	public String sttLanguage = "ru";
 
@@ -63,6 +63,8 @@ public class RapConfig {
 	}
 
 	public static final String DEFAULT_MODEL = "google/gemini-3-flash-preview";
+	/** Speech-to-text model a fresh install starts with (Groq's whisper). */
+	public static final String DEFAULT_STT_MODEL = "whisper-large-v3";
 	/** Earlier defaults: a config that still holds one of these was never changed by hand, so it follows the new default. */
 	static final Set<String> OLD_DEFAULT_MODELS = Set.of("deepseek/deepseek-v4-flash");
 
@@ -124,14 +126,24 @@ public class RapConfig {
 	}
 
 	/**
-	 * Saves new API keys (null = leave as is, "" = remove) into config/rapbattle-server.json and reloads it.
+	 * Saves API keys and models (null = leave as is, "" = remove / back to the default) into
+	 * config/rapbattle-server.json and reloads it.
 	 * Used by the settings screen in single player, where this machine is the server.
 	 */
-	public static synchronized void saveKeys(String openRouter, String stt) throws IOException {
+	public static synchronized void save(String openRouter, String stt, String openRouterModel, String sttModel)
+		throws IOException {
 		load();
 		RapConfig next = GSON.fromJson(GSON.toJson(instance), RapConfig.class);
 		if (openRouter != null) next.openRouterApiKey = openRouter.trim();
 		if (stt != null) next.sttApiKey = stt.trim();
+		if (openRouterModel != null) {
+			String m = openRouterModel.trim();
+			next.openRouterModel = m.isEmpty() ? DEFAULT_MODEL : m;
+		}
+		if (sttModel != null) {
+			String m = sttModel.trim();
+			next.sttModel = m.isEmpty() ? DEFAULT_STT_MODEL : m;
+		}
 		instance = next;
 		Path path = FabricLoader.getInstance().getConfigDir().resolve("rapbattle-server.json");
 		Files.writeString(path, GSON.toJson(next), StandardCharsets.UTF_8);
@@ -142,6 +154,16 @@ public class RapConfig {
 		if (key == null || key.isBlank()) return "";
 		String k = key.trim();
 		return "…" + k.substring(Math.max(0, k.length() - 4));
+	}
+
+	/** The model actually used: whatever the player picked, or the default when that setting is blank. */
+	public String model() {
+		return openRouterModel == null || openRouterModel.isBlank() ? DEFAULT_MODEL : openRouterModel.trim();
+	}
+
+	/** The speech-to-text model actually used, or the default when that setting is blank. */
+	public String sttModelOrDefault() {
+		return sttModel == null || sttModel.isBlank() ? DEFAULT_STT_MODEL : sttModel.trim();
 	}
 
 	public String openRouterKey() { return keyOrEnv(openRouterApiKey, "OPENROUTER_API_KEY"); }

@@ -778,6 +778,19 @@ public final class BattleManager {
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 			dispatcher.register(CommandManager.literal("rapbattle")
+				.then(CommandManager.literal("mic")
+					.requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+					.executes(ctx -> {
+					// The microphones are ordinary rods with a custom name, so in the creative tabs they are easy to walk
+					// past; this hands over the whole set (and the handbook) in one go.
+					ServerPlayerEntity sp = ctx.getSource().getPlayer();
+					if (sp != null) {
+						for (Trophies.TrophyPerk perk : Trophies.TrophyPerk.values()) sp.giveItemStack(Trophies.stack(perk));
+						sp.giveItemStack(GuideBook.create(Lang.RU));
+						sp.sendMessage(Text.translatable("rapbattle.cmd.mic").formatted(Formatting.GREEN), false);
+					}
+					return 1;
+				}))
 				.then(CommandManager.literal("leave").executes(ctx -> {
 					ServerPlayerEntity sp = ctx.getSource().getPlayer();
 					if (sp != null) {
@@ -1096,6 +1109,7 @@ public final class BattleManager {
 						kv.type = "keys";
 						kv.keysLlm = RapConfig.get().hasLlm();
 						kv.keysStt = !RapConfig.get().sttKey().isEmpty();
+						kv.keysModel = RapConfig.get().model();
 						ServerPlayNetworking.send(p, new Payloads.StateS2C(kv.toJson()));
 					}
 					case "style_status" -> sendStyleStatus(p);
