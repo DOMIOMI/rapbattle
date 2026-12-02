@@ -592,6 +592,7 @@ public final class BattleManager {
 						kv.type = "keys";
 						kv.keysLlm = RapConfig.get().hasLlm();
 						kv.keysStt = !RapConfig.get().sttKey().isEmpty();
+						kv.keysModel = RapConfig.get().model();
 						ServerPlayNetworking.send(p, new Payloads.StateS2C(kv.toJson()));
 					}
 					case "style_status" -> sendStyleStatus(p);

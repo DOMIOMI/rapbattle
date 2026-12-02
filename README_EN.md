@@ -68,7 +68,21 @@ except the services themselves.
 
 The mod works without keys too: mobs rap pre-written verses, and the judge rates the performance "by ear".
 
-On your own server you can set the keys with environment variables: `OPENROUTER_API_KEY`, `RAPBATTLE_STT_KEY`. Want Claude or another model? Set it in `openRouterModel` (OpenRouter serves almost all of them).
+On your own server you can set the keys with environment variables: `OPENROUTER_API_KEY`, `RAPBATTLE_STT_KEY`.
+
+### AI model
+The model is picked in game: **API Keys** → **AI model**. Three ways:
+- **presets** in one cycling button (DeepSeek, Qwen, Claude, GPT, a free one), each with a note on what it gives you;
+- **your own model**: type any id from [openrouter.ai/models](https://openrouter.ai/models), even a local proxy;
+- **Model list**: the live OpenRouter catalogue with prices per million tokens, search and one-click picking.
+
+**Test** checks the id against the catalogue, shows its price and says whether the model supports **JSON schemas**,
+which the judge wants. If it does not, the mod still tries: it repeats the request in a softer mode, and many models
+cope fine.
+
+The choice is written to `openRouterModel` in `config/rapbattle-server.json`, next to the key — the one who runs the
+world is the one paying for the tokens. On someone else's server you cannot change it: the screen only shows which
+model they use.
 
 > **Don't publish** `config/rapbattle-server.json` and don't share a build together with it: it contains your keys.
 
