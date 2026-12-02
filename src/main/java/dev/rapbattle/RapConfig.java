@@ -22,10 +22,13 @@ import java.util.Set;
  */
 public class RapConfig {
 
+	/** Model a fresh install starts with: cheap, fast and it honours the JSON schema the judge needs. */
+	public static final String DEFAULT_MODEL = "deepseek/deepseek-v4-flash";
+
 	/** OpenRouter key. Empty = read OPENROUTER_API_KEY env var. */
 	public String openRouterApiKey = "";
-	/** Any OpenRouter model id. A battle costs well under a cent on cheap models. */
-	public String openRouterModel = "deepseek/deepseek-v4-flash";
+	/** Any OpenRouter model id (see openrouter.ai/models). A battle costs well under a cent on cheap models. */
+	public String openRouterModel = DEFAULT_MODEL;
 
 
 	/** OpenAI-compatible speech-to-text endpoint (Groq, OpenAI, local whisper server...). */
@@ -120,6 +123,18 @@ public class RapConfig {
 		Files.writeString(path, GSON.toJson(instance), StandardCharsets.UTF_8);
 	}
 
+	/**
+	 * Saves the chosen model id (blank = back to {@link #DEFAULT_MODEL}) into config/rapbattle-server.json.
+	 * Used by the model picker screen in single player, where this machine is the server.
+	 */
+	public static synchronized void saveModel(String model) throws IOException {
+		load();
+		String m = model == null ? "" : model.trim();
+		instance.openRouterModel = m.isEmpty() ? DEFAULT_MODEL : m;
+		Path path = FabricLoader.getInstance().getConfigDir().resolve("rapbattle-server.json");
+		Files.writeString(path, GSON.toJson(instance), StandardCharsets.UTF_8);
+	}
+
 	/** Shows a key as "введён (…a1b2)" without revealing it. */
 	public static String mask(String key) {
 		if (key == null || key.isBlank()) return "";
@@ -128,6 +143,14 @@ public class RapConfig {
 	}
 
 	public String openRouterKey() { return keyOrEnv(openRouterApiKey, "OPENROUTER_API_KEY"); }
+
+	/** The model actually used: whatever the player picked, or the default when that setting is blank. */
+	public String model() {
+		return openRouterModel == null || openRouterModel.isBlank() ? DEFAULT_MODEL : openRouterModel.trim();
+	}
+
+	/** True when the model is not the stock one, so the UI can say "своя модель". */
+	public boolean customModel() { return !DEFAULT_MODEL.equals(model()); }
 
 	public String sttKey() { return keyOrEnv(sttApiKey, "RAPBATTLE_STT_KEY"); }
 

@@ -32,6 +32,7 @@ public class KeysScreen extends Screen {
 	private int messageColor = 0xFFB0B6CC;
 
 	private static Boolean remoteLlm, remoteStt;
+	private static String remoteModel = "";
 
 	private record Probe(Text text, boolean ok) {}
 
@@ -40,10 +41,11 @@ public class KeysScreen extends Screen {
 		this.parent = parent;
 	}
 
-	/** The server answered: are its keys set. */
-	public static void serverStatus(boolean llm, boolean stt) {
+	/** The server answered: are its keys set, and which model it runs on. */
+	public static void serverStatus(boolean llm, boolean stt, String model) {
 		remoteLlm = llm;
 		remoteStt = stt;
+		remoteModel = model == null ? "" : model;
 	}
 
 	@Override
@@ -59,6 +61,13 @@ public class KeysScreen extends Screen {
 		int w = 300, x = width / 2 - w / 2;
 		openRouter = field(x, 44, w, "rapbattle.keys.openrouter_label");
 		groq = field(x, 82, w, "rapbattle.keys.groq_label");
+		// The key alone is not enough any more: the AI also needs to know which model to call. Opens the picker.
+		Text modelLabel = editable ? Text.translatable("rapbattle.keys.model_button", RapConfig.get().model())
+			: Text.translatable("rapbattle.keys.model_button_remote");
+		ButtonWidget modelButton = addDrawableChild(ButtonWidget.builder(modelLabel,
+				b -> client.setScreen(new ModelScreen(this)))
+			.dimensions(x, 110, w, 20).build());
+		modelButton.active = editable;
 		int bw = 96, by = height - 26;
 		addDrawableChild(ButtonWidget.builder(Text.translatable("rapbattle.keys.save"), b -> save()).dimensions(width / 2 - bw * 3 / 2 - 4, by, bw, 20).build())
 			.active = editable;
@@ -131,7 +140,7 @@ public class KeysScreen extends Screen {
 		if (editable) {
 			status(ctx, x, 33, "OpenRouter", c.openRouterKey());
 			status(ctx, x, 71, "Groq", c.sttKey());
-			int ty = 110;
+			int ty = 140;
 			for (var line : textRenderer.wrapLines(Text.translatable("rapbattle.keys.hint_local"), 300)) {
 				ctx.drawTextWithShadow(textRenderer, line, x, ty, 0xFF9AA0B8);
 				ty += 10;
@@ -144,6 +153,9 @@ public class KeysScreen extends Screen {
 			}
 			remote(ctx, x, 71, Text.translatable("rapbattle.keys.remote_llm"), remoteLlm);
 			remote(ctx, x, 109, Text.translatable("rapbattle.keys.remote_stt"), remoteStt);
+			Text model = remoteModel.isEmpty() ? Text.translatable("rapbattle.keys.remote_asking", Text.translatable("rapbattle.keys.remote_model"))
+				: Text.translatable("rapbattle.keys.remote_model_line", remoteModel);
+			ctx.drawTextWithShadow(textRenderer, model, x, 147, remoteModel.isEmpty() ? 0xFFB0B6CC : 0xFF9AA0B8);
 		}
 		if (!message.getString().isEmpty()) {
 			var lines = textRenderer.wrapLines(message, 320);
